@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { prisma } from './lib/prisma.js';
 
 const server = createApp().listen(env.PORT, (error) => {
   if (error) {
@@ -12,7 +13,10 @@ const server = createApp().listen(env.PORT, (error) => {
 
 function shutdown(signal: string): void {
   logger.info(`${signal} received, shutting down`);
-  server.close(() => process.exit(0));
+  server.close(async () => {
+    await prisma.$disconnect();
+    process.exit(0);
+  });
   setTimeout(() => process.exit(1), 10_000).unref();
 }
 

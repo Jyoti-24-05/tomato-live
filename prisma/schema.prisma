@@ -1,0 +1,201 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  RESTAURANT
+  RIDER
+  ADMIN
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  READY
+  PICKED_UP
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  REFUND_PENDING
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum DispatchOutcome {
+  OFFERED
+  NO_ELIGIBLE_RIDER
+  SKIPPED
+  FAILED
+}
+
+model User {
+  id           String      @id @default(uuid())
+  email        String      @unique
+  passwordHash String
+  name         String
+  role         Role
+  createdAt    DateTime    @default(now())
+  customer     Customer?
+  restaurant   Restaurant?
+  rider        Rider?
+}
+
+model Customer {
+  userId             String              @id
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders             Order[]
+  idempotencyRecords IdempotencyRecord[]
+}
+
+model Restaurant {
+  userId String  @id
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lat    Float
+  lng    Float
+  orders Order[]
+}
+
+model Rider {
+  userId     String       @id
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  capacity   Int          @default(2)
+  activeLoad Int          @default(0)
+  orders     Order[]
+  offers     RiderOffer[]
+}
+
+model Order {
+  id            String      @id @default(uuid())
+  customerId    String
+  restaurantId  String
+  riderId       String?
+  status        OrderStatus @default(PLACED)
+  total         Int
+  dropLat       Float
+  dropLng       Float
+  dispatchRound Int         @default(0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  paidAt        DateTime?
+  readyAt       DateTime?
+  assignedAt    DateTime?
+  pickedUpAt    DateTime?
+  deliveredAt   DateTime?
+  cancelledAt   DateTime?
+
+  customer          Customer             @relation(fields: [customerId], references: [userId])
+  restaurant        Restaurant           @relation(fields: [restaurantId], references: [userId])
+  rider             Rider?               @relation(fields: [riderId], references: [userId])
+  items             OrderItem[]
+  payment           Payment?
+  paymentEvents     PaymentEvent[]
+  offers            RiderOffer[]
+  dispatchAttempts  DispatchAttempt[]
+  statusHistory     OrderStatusHistory[]
+  idempotencyRecord IdempotencyRecord?
+
+  @@index([status, readyAt])
+  @@index([customerId])
+  @@index([restaurantId])
+  @@index([riderId, status])
+}
+
+model OrderItem {
+  id        String @id @default(uuid())
+  orderId   String
+  name      String
+  quantity  Int
+  unitPrice Int
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model Payment {
+  id        String        @id @default(uuid())
+  orderId   String        @unique
+  amount    Int
+  status    PaymentStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  order     Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model PaymentEvent {
+  id         String   @id
+  orderId    String
+  type       String
+  payload    Json
+  receivedAt DateTime @default(now())
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model RiderOffer {
+  id          String      @id @default(uuid())
+  orderId     String
+  riderId     String
+  round       Int
+  status      OfferStatus @default(PENDING)
+  expiresAt   DateTime    @db.Timestamptz(3)
+  respondedAt DateTime?
+  createdAt   DateTime    @default(now())
+  order       Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  rider       Rider       @relation(fields: [riderId], references: [userId], onDelete: Cascade)
+
+  @@unique([orderId, riderId, round])
+  @@index([riderId, status])
+  @@index([status, expiresAt])
+}
+
+model DispatchAttempt {
+  id        String          @id @default(uuid())
+  orderId   String
+  round     Int
+  outcome   DispatchOutcome
+  detail    String?
+  createdAt DateTime        @default(now())
+  order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+model OrderStatusHistory {
+  id         String       @id @default(uuid())
+  orderId    String
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  actorId    String?
+  createdAt  DateTime     @default(now())
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+model IdempotencyRecord {
+  customerId  String
+  key         String
+  requestHash String
+  orderId     String   @unique
+  createdAt   DateTime @default(now())
+  customer    Customer @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@id([customerId, key])
+}
