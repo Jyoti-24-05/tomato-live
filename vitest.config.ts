@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
+const testRedisUrl = process.env.TEST_REDIS_URL ?? 'redis://127.0.0.1:6379/1';
 const testDatabaseUrl =
   process.env.TEST_DATABASE_URL ?? 'postgresql://tomato:tomato@127.0.0.1:5434/tomato_test';
 
@@ -11,6 +12,9 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: testDatabaseUrl,
+      REDIS_URL: testRedisUrl,
+      RIDER_OFFLINE_SECONDS: '60',
+      DISPATCH_RADIUS_KM: '5',
       JWT_SECRET: 'test-secret-test-secret-test-secret-123456',
       BCRYPT_ROUNDS: '4',
       PAYMENT_WEBHOOK_SECRET: 'whsec_aiopen_r2_test',

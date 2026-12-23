@@ -5,11 +5,14 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { prisma } from './lib/prisma.js';
+import { redis } from './lib/redis.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { orderRouter } from './modules/orders/order.routes.js';
 import { paymentRouter } from './modules/payments/payment.routes.js';
 import { restaurantRouter } from './modules/restaurants/restaurant.routes.js';
+import { riderRouter } from './modules/riders/rider.routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -49,9 +52,20 @@ export function createApp(): Express {
     });
   });
 
+  // Readiness checks the dependencies. Use /health for simple liveness checks.
+  app.get('/health/ready', async (_req, res) => {
+    try {
+      await Promise.all([prisma.$queryRaw`SELECT 1`, redis.ping()]);
+      res.json({ status: 'ready' });
+    } catch {
+      res.status(503).json({ status: 'unavailable' });
+    }
+  });
+
   app.use('/api/auth', authRouter);
   app.use('/api/orders', orderRouter);
   app.use('/api/restaurants', restaurantRouter);
+  app.use('/api/riders', riderRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

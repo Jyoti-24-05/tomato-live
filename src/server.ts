@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { prisma } from './lib/prisma.js';
+import { redis } from './lib/redis.js';
 
 const server = createApp().listen(env.PORT, (error) => {
   if (error) {
@@ -15,6 +16,7 @@ function shutdown(signal: string): void {
   logger.info(`${signal} received, shutting down`);
   server.close(async () => {
     await prisma.$disconnect();
+    await redis.quit();
     process.exit(0);
   });
   setTimeout(() => process.exit(1), 10_000).unref();

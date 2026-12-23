@@ -12,6 +12,9 @@ const envSchema = z.object({
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
   PAYMENT_WEBHOOK_SECRET: z.string().min(8, 'PAYMENT_WEBHOOK_SECRET is required'),
   WEBHOOK_TOLERANCE_SECONDS: z.coerce.number().int().min(1).default(300),
+  REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
+  RIDER_OFFLINE_SECONDS: z.coerce.number().int().min(1).default(60),
+  DISPATCH_RADIUS_KM: z.coerce.number().positive().max(100).default(5),
 });
 
 const parsed = envSchema.safeParse(process.env);

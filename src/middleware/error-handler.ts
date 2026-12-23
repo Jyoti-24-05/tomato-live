@@ -18,6 +18,11 @@ function toAppError(error: unknown): AppError {
     return new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', details);
   }
 
+  // ioredis gives up on a command after its retry limit when Redis is unreachable.
+  if (error instanceof Error && error.name === 'MaxRetriesPerRequestError') {
+    return new AppError(503, 'SERVICE_UNAVAILABLE', 'A required service is temporarily unavailable');
+  }
+
   // Errors thrown by the Express body parsers carry a "type" and a 4xx "status".
   if (error instanceof Error && 'type' in error && 'status' in error) {
     const status = Number(error.status);
