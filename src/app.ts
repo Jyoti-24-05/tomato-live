@@ -7,6 +7,8 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { orderRouter } from './modules/orders/order.routes.js';
+import { restaurantRouter } from './modules/restaurants/restaurant.routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -45,6 +47,8 @@ export function createApp(): Express {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api/orders', orderRouter);
+  app.use('/api/restaurants', restaurantRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
