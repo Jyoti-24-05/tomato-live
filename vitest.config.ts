@@ -13,6 +13,8 @@ export default defineConfig({
       DATABASE_URL: testDatabaseUrl,
       JWT_SECRET: 'test-secret-test-secret-test-secret-123456',
       BCRYPT_ROUNDS: '4',
+      PAYMENT_WEBHOOK_SECRET: 'whsec_aiopen_r2_test',
+      WEBHOOK_TOLERANCE_SECONDS: '300',
     },
   },
 });

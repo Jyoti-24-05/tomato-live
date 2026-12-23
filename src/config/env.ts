@@ -10,6 +10,8 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(7 * 24 * 60 * 60),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
+  PAYMENT_WEBHOOK_SECRET: z.string().min(8, 'PAYMENT_WEBHOOK_SECRET is required'),
+  WEBHOOK_TOLERANCE_SECONDS: z.coerce.number().int().min(1).default(300),
 });
 
 const parsed = envSchema.safeParse(process.env);

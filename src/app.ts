@@ -8,6 +8,7 @@ import { logger } from './config/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { orderRouter } from './modules/orders/order.routes.js';
+import { paymentRouter } from './modules/payments/payment.routes.js';
 import { restaurantRouter } from './modules/restaurants/restaurant.routes.js';
 
 export function createApp(): Express {
@@ -34,8 +35,10 @@ export function createApp(): Express {
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN === '*' ? '*' : env.CORS_ORIGIN.split(',') }));
 
-  // Phase 4 mounts the payment webhook HERE, before the JSON parser,
-  // because signature verification needs the raw request bytes.
+  // The payment router is mounted BEFORE the JSON parser on purpose: webhook
+  // signatures are computed over the exact raw bytes, which a JSON parser would discard.
+  app.use('/api/payments', paymentRouter);
+
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', (_req, res) => {
