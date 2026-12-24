@@ -15,6 +15,8 @@ export default defineConfig({
       REDIS_URL: testRedisUrl,
       RIDER_OFFLINE_SECONDS: '60',
       DISPATCH_RADIUS_KM: '5',
+      OFFER_TTL_SECONDS: '30',
+      ENABLE_EVAL_HOOKS: 'true',
       JWT_SECRET: 'test-secret-test-secret-test-secret-123456',
       BCRYPT_ROUNDS: '4',
       PAYMENT_WEBHOOK_SECRET: 'whsec_aiopen_r2_test',

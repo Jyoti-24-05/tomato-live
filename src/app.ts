@@ -9,6 +9,7 @@ import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { evalRouter } from './modules/eval/eval.routes.js';
 import { orderRouter } from './modules/orders/order.routes.js';
 import { paymentRouter } from './modules/payments/payment.routes.js';
 import { restaurantRouter } from './modules/restaurants/restaurant.routes.js';
@@ -66,6 +67,11 @@ export function createApp(): Express {
   app.use('/api/orders', orderRouter);
   app.use('/api/restaurants', restaurantRouter);
   app.use('/api/riders', riderRouter);
+
+  // Automated-evaluation hooks exist only when explicitly enabled.
+  if (env.ENABLE_EVAL_HOOKS) {
+    app.use('/api/eval', evalRouter);
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

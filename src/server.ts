@@ -3,6 +3,8 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
+import { closeDispatchQueue } from './modules/dispatch/dispatch.queue.js';
+import { startDispatchWorker, type DispatchWorkerHandle } from './modules/dispatch/dispatch.worker.js';
 
 const server = createApp().listen(env.PORT, (error) => {
   if (error) {
@@ -12,9 +14,16 @@ const server = createApp().listen(env.PORT, (error) => {
   logger.info(`Server listening on port ${env.PORT}`);
 });
 
+let worker: DispatchWorkerHandle | undefined;
+if (env.RUN_WORKER) {
+  worker = await startDispatchWorker();
+}
+
 function shutdown(signal: string): void {
   logger.info(`${signal} received, shutting down`);
   server.close(async () => {
+    await worker?.close();
+    await closeDispatchQueue();
     await prisma.$disconnect();
     await redis.quit();
     process.exit(0);

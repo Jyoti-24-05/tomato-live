@@ -114,6 +114,16 @@ export async function findNearbyOnlineRiders(options: NearbyOptions): Promise<Ne
   return online.slice(0, limit);
 }
 
+/** Of the given riders, returns those with no recent ping (or no ping at all). */
+export async function filterOfflineRiders(riderIds: string[], now: number = Date.now()): Promise<string[]> {
+  if (riderIds.length === 0) return [];
+  const seen = await redis.zmscore(LAST_SEEN_KEY, ...riderIds);
+  return riderIds.filter((_, index) => {
+    const lastSeen = seen[index];
+    return lastSeen == null || now - Number(lastSeen) > offlineAfterMs();
+  });
+}
+
 // Removes stale riders from both structures in one atomic step, so a rider who
 // pings in between cannot be half-removed.
 const SWEEP_SCRIPT = `

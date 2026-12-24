@@ -6,6 +6,7 @@ import type { AuthUser } from '../../types/express.js';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { releaseRiderSlot } from '../dispatch/capacity.js';
+import { enqueueDispatch } from '../dispatch/dispatch.queue.js';
 import type { CreateOrderInput } from './order.schemas.js';
 import type { OrderWithRelations } from './order.serializer.js';
 import { checkTransition } from './order.state-machine.js';
@@ -192,7 +193,7 @@ export async function changeOrderStatus(
     throw new AppError(409, 'PAYMENT_REQUIRED', 'The order cannot be accepted before payment succeeds');
   }
 
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const now = new Date();
 
     // Conditional update: succeeds only if the status is still what we validated against.
@@ -235,4 +236,13 @@ export async function changeOrderStatus(
 
     return tx.order.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude });
   });
+
+  // Dispatch never runs inside the HTTP request: we only drop a job on the queue,
+  // after the READY status is committed. If this fails, the maintenance sweep
+  // finds the READY order and queues it again.
+  if (target === OrderStatus.READY) {
+    await enqueueDispatch(orderId);
+  }
+
+  return result;
 }

@@ -15,6 +15,11 @@ const envSchema = z.object({
   REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
   RIDER_OFFLINE_SECONDS: z.coerce.number().int().min(1).default(60),
   DISPATCH_RADIUS_KM: z.coerce.number().positive().max(100).default(5),
+  OFFER_TTL_SECONDS: z.coerce.number().int().min(1).default(30),
+  MAINTENANCE_INTERVAL_SECONDS: z.coerce.number().int().min(1).default(5),
+  DISPATCH_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(10),
+  RUN_WORKER: z.stringbool().default(true),
+  ENABLE_EVAL_HOOKS: z.stringbool().default(false),
 });
 
 const parsed = envSchema.safeParse(process.env);
