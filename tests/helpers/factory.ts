@@ -33,3 +33,32 @@ export async function createActor(role: Role, options: ActorOptions = {}): Promi
 }
 
 export const bearer = (actor: Actor): [string, string] => ['Authorization', `Bearer ${actor.token}`];
+
+interface OrderRowOptions {
+  customerId: string;
+  restaurantId: string;
+  status?: 'PLACED' | 'ACCEPTED' | 'READY' | 'PICKED_UP' | 'DELIVERED' | 'CANCELLED';
+  readyAgoMs?: number;
+}
+
+/** Inserts an order directly, by default already READY and waiting for a rider. */
+export async function createOrderRow(options: OrderRowOptions) {
+  const status = options.status ?? 'READY';
+  return prisma.order.create({
+    data: {
+      customerId: options.customerId,
+      restaurantId: options.restaurantId,
+      status,
+      total: 100,
+      dropLat: 23.37,
+      dropLng: 85.34,
+      paidAt: new Date(),
+      readyAt: status === 'READY' ? new Date(Date.now() - (options.readyAgoMs ?? 10_000)) : null,
+    },
+  });
+}
+
+/** Makes a pending offer overdue, the way 30 seconds passing would. */
+export async function makeOfferOverdue(offerId: string): Promise<void> {
+  await prisma.$executeRaw`UPDATE "RiderOffer" SET "expiresAt" = clock_timestamp() - interval '1 second' WHERE "id" = ${offerId}`;
+}
