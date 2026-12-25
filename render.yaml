@@ -1,0 +1,38 @@
+# Render Blueprint: one Docker web service (API + dispatch worker) and a Key Value (Redis) instance.
+# PostgreSQL lives on Neon, so its connection string is entered by hand (see the deployment steps).
+services:
+  - type: web
+    name: tomato-live
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # paste the Neon connection string in the Render dashboard
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: tomato-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        value: whsec_aiopen_r2_test
+      - key: ENABLE_EVAL_HOOKS
+        value: "true"
+      - key: RUN_WORKER
+        value: "true"
+      - key: CORS_ORIGIN
+        value: "*"
+      - key: LOG_LEVEL
+        value: info
+
+  - type: keyvalue
+    name: tomato-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction # BullMQ must never lose keys to eviction
+    ipAllowList: [] # reachable only from other Render services in the same region

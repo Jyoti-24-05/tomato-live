@@ -1,0 +1,17 @@
+node_modules
+dist
+coverage
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+tests
+*.log
+src/generated
+Dockerfile
+.dockerignore
+docker-compose.yml
+docker
+README.md
+ARCHITECTURE.md
