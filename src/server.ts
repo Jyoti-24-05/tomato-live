@@ -5,6 +5,7 @@ import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
 import { closeDispatchQueue } from './modules/dispatch/dispatch.queue.js';
 import { startDispatchWorker, type DispatchWorkerHandle } from './modules/dispatch/dispatch.worker.js';
+import { closeAllTracking } from './modules/tracking/tracking.hub.js';
 
 const server = createApp().listen(env.PORT, (error) => {
   if (error) {
@@ -21,6 +22,8 @@ if (env.RUN_WORKER) {
 
 function shutdown(signal: string): void {
   logger.info(`${signal} received, shutting down`);
+  // Open event streams would keep the server from closing, so end them first.
+  void closeAllTracking();
   server.close(async () => {
     await worker?.close();
     await closeDispatchQueue();

@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { AppError } from '../../lib/errors.js';
 import { authenticate, authorize } from '../../middleware/auth.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
+import { publishOrderEvent } from '../tracking/tracking.events.js';
+import { attachTracker } from '../tracking/tracking.hub.js';
 import {
   changeStatusSchema,
   createOrderSchema,
@@ -32,6 +34,14 @@ orderRouter.get('/:id', validateParams(idParamSchema), async (req, res) => {
   res.json(toOrderJson(order));
 });
 
+// Live tracking (Server-Sent Events). Access is checked first, so a refusal is an
+// ordinary JSON error and the stream only opens for people allowed to see the order.
+orderRouter.get('/:id/track', validateParams(idParamSchema), async (req, res) => {
+  const { id } = req.params as { id: string };
+  await orderService.getOrderForUser(req.user!, id);
+  await attachTracker(req, res, id);
+});
+
 orderRouter.post(
   '/:id/status',
   validateParams(idParamSchema),
@@ -39,6 +49,7 @@ orderRouter.post(
   async (req, res) => {
     const { id } = req.params as { id: string };
     const order = await orderService.changeOrderStatus(req.user!, id, req.body.status);
+    await publishOrderEvent(id); // wake up anyone tracking this order
     res.json(toOrderJson(order));
   },
 );

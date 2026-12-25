@@ -18,7 +18,9 @@ import { offerExpiryDelayMs, scheduleOfferExpiry } from './dispatch.queue.js';
  * The database is the final authority for assignment and capacity.
  */
 
-const CANDIDATES_PER_RUN = 5;
+const CANDIDATES_PER_PASS = 5;
+/** How many times to search again when every candidate filled up in a race. */
+const MAX_SEARCH_PASSES = 5;
 
 export type OfferAttempt =
   | 'OFFERED'
@@ -134,32 +136,42 @@ export async function dispatchOrder(orderId: string): Promise<DispatchOutcome> {
         });
   const exclude = triedThisRound.map((offer) => offer.riderId);
 
-  const candidates = await findEligibleRiders({
-    lat: order.restaurant.lat,
-    lng: order.restaurant.lng,
-    radiusKm: env.DISPATCH_RADIUS_KM,
-    limit: CANDIDATES_PER_RUN,
-    excludeRiderIds: exclude,
-  });
+  // Each pass looks at the nearest eligible riders. If every one of them fills up
+  // while we are trying (other orders are racing for the same riders), search again
+  // with fresh capacity data instead of giving up.
+  let nobodyLeft = false;
+  for (let pass = 0; pass < MAX_SEARCH_PASSES; pass += 1) {
+    const candidates = await findEligibleRiders({
+      lat: order.restaurant.lat,
+      lng: order.restaurant.lng,
+      radiusKm: env.DISPATCH_RADIUS_KM,
+      limit: CANDIDATES_PER_PASS,
+      excludeRiderIds: exclude,
+    });
+    if (candidates.length === 0) {
+      nobodyLeft = true;
+      break;
+    }
 
-  for (const candidate of candidates) {
-    const attempt = await tryCreateOffer(orderId, candidate.riderId);
-    switch (attempt.result) {
-      case 'OFFERED':
-        await scheduleOfferExpiry(attempt.offerId as string, offerExpiryDelayMs());
-        return { outcome: 'OFFERED', offerId: attempt.offerId as string, riderId: candidate.riderId };
-      case 'OFFER_PENDING':
-        return { outcome: 'OFFER_PENDING' };
-      case 'ORDER_NOT_DISPATCHABLE':
-        return { outcome: 'SKIPPED' };
-      default:
-        continue; // ALREADY_OFFERED or RIDER_FULL: try the next rider
+    for (const candidate of candidates) {
+      const attempt = await tryCreateOffer(orderId, candidate.riderId);
+      switch (attempt.result) {
+        case 'OFFERED':
+          await scheduleOfferExpiry(attempt.offerId as string, offerExpiryDelayMs());
+          return { outcome: 'OFFERED', offerId: attempt.offerId as string, riderId: candidate.riderId };
+        case 'OFFER_PENDING':
+          return { outcome: 'OFFER_PENDING' };
+        case 'ORDER_NOT_DISPATCHABLE':
+          return { outcome: 'SKIPPED' };
+        default:
+          continue; // ALREADY_OFFERED or RIDER_FULL: try the next rider
+      }
     }
   }
 
   // Nobody left to ask. If we had already asked riders this round, start a new
   // round so they can be asked again on the next retry.
-  const finishedRound = candidates.length === 0 && exclude.length > 0;
+  const finishedRound = nobodyLeft && exclude.length > 0;
   if (finishedRound) {
     await prisma.order.updateMany({
       where: {

@@ -4,6 +4,7 @@ import { AppError } from '../../lib/errors.js';
 import { authenticate, authorize } from '../../middleware/auth.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
 import { acceptOffer, listPendingOffers } from '../dispatch/dispatch.service.js';
+import { publishLocation, publishOrderEvent } from '../tracking/tracking.events.js';
 import { getRiderPresence, recordLocation } from './rider-location.service.js';
 import { locationSchema, riderIdParamSchema } from './rider.schemas.js';
 
@@ -28,6 +29,7 @@ riderRouter.post(
     const { lat, lng } = req.body as { lat: number; lng: number };
     const now = Date.now();
     await recordLocation(id, lat, lng, now);
+    await publishLocation(id, lat, lng, now); // customers tracking this rider's order see it live
 
     res.json({ status: 'ok', rider_id: id, lat, lng, last_seen: new Date(now).toISOString() });
   },
@@ -77,6 +79,9 @@ riderRouter.post(
     }
 
     const result = await acceptOffer(id, offerId);
+    if (!result.alreadyAccepted) {
+      await publishOrderEvent(result.orderId); // the customer now sees who is coming
+    }
     res.json({
       offer_id: result.offerId,
       order_id: result.orderId,

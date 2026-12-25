@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import { env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
+import { publishOrderEvent } from '../tracking/tracking.events.js';
 import { webhookEventSchema } from './payment.schemas.js';
 import { isHandledEventType, processWebhookEvent } from './payment.service.js';
 import { verifyWebhookSignature, type SignatureFailure } from './webhook-signature.js';
@@ -50,6 +51,9 @@ paymentRouter.post(
     }
 
     const result = await processWebhookEvent(event);
+    if (result.outcome === 'ACCEPTED') {
+      await publishOrderEvent(event.data.order_id); // wake up anyone tracking this order
+    }
     res.json({
       received: true,
       outcome: result.outcome,
