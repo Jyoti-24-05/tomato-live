@@ -3,8 +3,10 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
+import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { openApiDocument } from './docs/openapi.js';
 import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
@@ -17,6 +19,9 @@ import { riderRouter } from './modules/riders/rider.routes.js';
 
 export function createApp(): Express {
   const app = express();
+
+  // Behind Render's proxy: trust the first hop so req.ip and req.protocol are the client's.
+  app.set('trust proxy', 1);
 
   app.use(
     pinoHttp({
@@ -36,6 +41,19 @@ export function createApp(): Express {
       },
     }),
   );
+
+  // API documentation. Its page needs a looser content-security policy than the API, so it
+  // is mounted before the strict helmet below.
+  app.get('/docs.json', (_req, res) => {
+    res.json(openApiDocument);
+  });
+  app.use(
+    '/docs',
+    helmet({ contentSecurityPolicy: false }),
+    swaggerUi.serve,
+    swaggerUi.setup(openApiDocument, { customSiteTitle: 'Tomato Live API' }),
+  );
+
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN === '*' ? '*' : env.CORS_ORIGIN.split(',') }));
 
