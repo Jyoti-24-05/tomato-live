@@ -2,9 +2,9 @@ import SwaggerParser from '@apidevtools/swagger-parser';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { openApiSpec as openApiDocument } from '../../src/docs/spec.js';
 import { prisma } from '../../src/lib/prisma.js';
 import { redis } from '../../src/lib/redis.js';
-import { openApiDocument } from '../../src/docs/openapi.js';
 
 const app = createApp();
 
@@ -29,6 +29,7 @@ const REQUIRED: [string, string][] = [
   ['post', '/api/eval/actors'],
   ['get', '/api/riders/{id}/offers'],
   ['post', '/api/payments/webhook'],
+  ['post', '/api/support/ask'],
 ];
 
 describe('API documentation', () => {

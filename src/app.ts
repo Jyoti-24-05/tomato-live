@@ -6,16 +6,18 @@ import { pinoHttp } from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
-import { openApiDocument } from './docs/openapi.js';
+import { openApiSpec } from './docs/spec.js';
 import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { adminRouter } from './modules/admin/admin.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { evalRouter } from './modules/eval/eval.routes.js';
 import { orderRouter } from './modules/orders/order.routes.js';
 import { paymentRouter } from './modules/payments/payment.routes.js';
 import { restaurantRouter } from './modules/restaurants/restaurant.routes.js';
 import { riderRouter } from './modules/riders/rider.routes.js';
+import { supportRouter } from './modules/support/support.routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -45,13 +47,13 @@ export function createApp(): Express {
   // API documentation. Its page needs a looser content-security policy than the API, so it
   // is mounted before the strict helmet below.
   app.get('/docs.json', (_req, res) => {
-    res.json(openApiDocument);
+    res.json(openApiSpec);
   });
   app.use(
     '/docs',
     helmet({ contentSecurityPolicy: false }),
     swaggerUi.serve,
-    swaggerUi.setup(openApiDocument, { customSiteTitle: 'Tomato Live API' }),
+    swaggerUi.setup(openApiSpec, { customSiteTitle: 'Tomato Live API' }),
   );
 
   app.use(helmet());
@@ -85,6 +87,8 @@ export function createApp(): Express {
   app.use('/api/orders', orderRouter);
   app.use('/api/restaurants', restaurantRouter);
   app.use('/api/riders', riderRouter);
+  app.use('/api/support', supportRouter);
+  app.use('/api/admin', adminRouter);
 
   // Automated-evaluation hooks exist only when explicitly enabled.
   if (env.ENABLE_EVAL_HOOKS) {
