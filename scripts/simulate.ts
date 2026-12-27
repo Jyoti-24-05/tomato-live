@@ -78,7 +78,14 @@ async function api(
     else if (response.status < 500) httpStats.client += 1;
     else httpStats.server += 1;
     if (response.status >= 400) {
-      const key = `${method} ${path.replace(/[0-9a-f-]{36}/g, ':id')} -> ${response.status}`;
+            const code = (() => {
+        try {
+          return (JSON.parse(text) as { error?: { code?: string } }).error?.code ?? '';
+        } catch {
+          return '';
+        }
+      })();
+      const key = `${method} ${path.replace(/[0-9a-f-]{36}/g, ':id')} -> ${response.status} ${code}`.trim();
       statusCounts.set(key, (statusCounts.get(key) ?? 0) + 1);
     }
     return { status: response.status, body: text ? (JSON.parse(text) as Record<string, unknown>) : {} };

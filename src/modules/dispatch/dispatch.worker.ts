@@ -18,6 +18,9 @@ import {
 } from './dispatch.queue.js';
 import { dispatchOrder, expireOffer } from './dispatch.service.js';
 
+/** Jobs slower than this are logged. */
+const SLOW_JOB_MS = 1_000;
+
 const dispatchJobSchema = z.object({ orderId: z.string().min(1) });
 const expireJobSchema = z.object({ offerId: z.string().min(1) });
 
@@ -60,6 +63,16 @@ export async function startDispatchWorker(
 
   worker.on('error', (error) => {
     logger.error({ err: error }, 'Dispatch worker error');
+  });
+
+  // A job that waited a long time (the worker is busy) or ran a long time (something is slow)
+  // is logged with both numbers, which shows which of the two is the problem.
+  worker.on('completed', (job) => {
+    const waitedMs = (job.processedOn ?? job.timestamp) - job.timestamp;
+    const ranMs = (job.finishedOn ?? Date.now()) - (job.processedOn ?? Date.now());
+    if (job.name !== JOB_MAINTENANCE && (waitedMs > SLOW_JOB_MS || ranMs > SLOW_JOB_MS)) {
+      logger.warn({ jobName: job.name, waitedMs, ranMs }, 'Slow dispatch job');
+    }
   });
 
   worker.on('failed', (job, error) => {

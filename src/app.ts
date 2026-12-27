@@ -65,6 +65,17 @@ export function createApp(): Express {
 
   app.use(express.json({ limit: '100kb' }));
 
+  // A friendly landing answer for anyone who opens the address in a browser.
+  app.get('/', (_req, res) => {
+    res.json({
+      name: 'Tomato Live API',
+      docs: '/docs',
+      openapi: '/docs.json',
+      health: '/health',
+      readiness: '/health/ready',
+    });
+  });
+
   app.get('/health', (_req, res) => {
     res.json({
       status: 'ok',

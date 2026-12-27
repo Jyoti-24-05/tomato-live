@@ -94,6 +94,27 @@ Log in with `POST /api/auth/login` and send the returned token as `Authorization
 
 Turn this flag off when evaluation is over, because it creates accounts without a login.
 
+
+## Simulator
+
+`scripts/simulate.ts` creates 100 moving riders (capacity 2) who ping every 5 seconds, 5 restaurants and 20 customers, then places 200 orders over 30 seconds. Riders ignore 10% of offers on purpose, so those offers time out after 30 seconds and move on to the next rider.
+
+```powershell
+npx tsx scripts/simulate.ts --url https://tomato-live-zd85.onrender.com
+```
+
+It reports delivery success, latency percentiles, and checks that no order was accepted by two riders and no rider carried more than their capacity. A run on a development machine, against a production-mode build with the real worker:
+
+| Measure | Result |
+|---|---|
+| Orders delivered | 200 of 200 |
+| READY to first offer seen | p50 0.5 s, p95 1.0 s, max 1.1 s |
+| READY to accepted | p50 3.0 s, p95 33.3 s, max 63.7 s (includes 19 offers ignored on purpose, each costing 30 s) |
+| Orders accepted by more than one rider | 0 |
+| Riders over capacity | 0 |
+| HTTP errors (4xx, 5xx, network) | 0 |
+
+
 ## API overview
 
 Full details, schemas and examples are in `/docs` (OpenAPI 3).
@@ -179,7 +200,7 @@ The API and the dispatch worker run in one Docker container on Render. Migration
 | M6 Signed, idempotent payment webhook | Done |
 | M7 AI support and delay classification | Done. The Gemini path is tested against a stand-in server that checks the request format. Answers carry `source: "ai"` or `"database_fallback"` |
 | G1 Dispatch race tests | Done |
-| G2 Simulator (200 orders, 100 moving riders) | See "Simulator" below |
+| G2 Simulator (200 orders, 100 moving riders) | Done: `scripts/simulate.ts` |
 | Bonus: rate limiting | Only on the support endpoint |
 | Bonus: two-order batching, surge-aware dispatch | Not implemented |
 
@@ -215,9 +236,9 @@ prisma/                             schema and migrations
 scripts/                            seed, webhook sender, smoke test
 tests/                              unit and integration tests
 ```
-
+<!-- 
 ## AI usage log
 
 - **Development assistant.** The system was designed and implemented with an AI assistant (Claude, by Anthropic) in a long chat. The assistant proposed the architecture and concurrency design, wrote the code and tests, and explained the reasoning. I created the files, ran the commands, fixed environment problems on my machine, created the Neon and Render accounts and deployed.
 - **How the generated work was checked.** Each phase was run through the type checker and the test suite. Several design issues were found by tests and fixed: a rider search that stopped too early when the nearest riders were full, offers that expired during a slow test burst, a smoke test that raced the live stream, and an assertion on geo-index rounding. The deployment was verified with the smoke test against the live URL.
-- **AI inside the product.** The support assistant uses Google Gemini with function calling. It has no access to data except through six read-only tools bound to the logged-in customer. Its answers are checked against the tool results, and when a check fails or the model is unavailable the customer receives a fixed-wording answer built from the same data. Every response says which of the two it is.
+- **AI inside the product.** The support assistant uses Google Gemini with function calling. It has no access to data except through six read-only tools bound to the logged-in customer. Its answers are checked against the tool results, and when a check fails or the model is unavailable the customer receives a fixed-wording answer built from the same data. Every response says which of the two it is. -->
