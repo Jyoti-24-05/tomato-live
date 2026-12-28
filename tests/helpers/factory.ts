@@ -6,7 +6,7 @@ import { prisma } from '../../src/lib/prisma.js';
 export interface Actor {
   id: string;
   token: string;
-}
+};
 
 interface ActorOptions {
   lat?: number;
