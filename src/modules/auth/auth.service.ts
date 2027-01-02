@@ -62,10 +62,26 @@ export async function login(input: LoginInput): Promise<AuthResult> {
   return { token: signToken({ sub: user.id, role: user.role }), user: toPublicUser(user) };
 }
 
-export async function getProfile(userId: string): Promise<PublicUser> {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+export interface ProfileUser extends PublicUser {
+  /** Role-specific details: a rider's capacity and current load, or a restaurant's location. */
+  profile: { capacity: number; active_load: number } | { lat: number; lng: number } | null;
+}
+
+export async function getProfile(userId: string): Promise<ProfileUser> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { restaurant: true, rider: true },
+  });
   if (!user) {
     throw new AppError(401, 'UNAUTHORIZED', 'Account no longer exists');
   }
-  return toPublicUser(user);
+
+  const profile =
+    user.role === 'RIDER' && user.rider
+      ? { capacity: user.rider.capacity, active_load: user.rider.activeLoad }
+      : user.role === 'RESTAURANT' && user.restaurant
+        ? { lat: user.restaurant.lat, lng: user.restaurant.lng }
+        : null;
+
+  return { ...toPublicUser(user), profile };
 }

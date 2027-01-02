@@ -20,6 +20,7 @@ const envSchema = z.object({
   DISPATCH_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(10),
   RUN_WORKER: z.stringbool().default(true),
   ENABLE_EVAL_HOOKS: z.stringbool().default(false),
+  ENABLE_MOCK_PAYMENT: z.stringbool().default(false),
   LLM_PROVIDER: z.enum(['gemini', 'none']).default('gemini'),
   LLM_API_KEY: z
     .string()
@@ -27,6 +28,7 @@ const envSchema = z.object({
     .transform((value) => value?.trim() || undefined),
   LLM_MODEL: z.string().min(1).default('gemini-2.5-flash'),
   LLM_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(10_000),
+  DB_POOL_MAX: z.coerce.number().int().min(2).max(100).default(20),
   SUPPORT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
 });
 

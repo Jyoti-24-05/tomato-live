@@ -1,9 +1,13 @@
 import { Router } from 'express';
+import { z } from 'zod';
+import { env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import { authenticate, authorize } from '../../middleware/auth.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
+import { payWithMockProvider } from '../payments/mock-payment.js';
 import { publishOrderEvent } from '../tracking/tracking.events.js';
 import { attachTracker } from '../tracking/tracking.hub.js';
+import { listOrdersForUser, listOrdersQuerySchema } from './order.list.js';
 import {
   changeStatusSchema,
   createOrderSchema,
@@ -26,6 +30,13 @@ orderRouter.post('/', authorize('CUSTOMER'), validateBody(createOrderSchema), as
   const { order, replayed } = await orderService.createOrder(req.user!.id, key.data, req.body);
   res.setHeader('Idempotent-Replayed', String(replayed));
   res.status(201).json(toOrderJson(order));
+});
+
+// The logged-in user's orders, newest first.
+orderRouter.get('/', async (req, res) => {
+  const query = listOrdersQuerySchema.parse(req.query);
+  const orders = await listOrdersForUser(req.user!, query);
+  res.json({ orders: orders.map(toOrderJson) });
 });
 
 orderRouter.get('/:id', validateParams(idParamSchema), async (req, res) => {
@@ -53,3 +64,20 @@ orderRouter.post(
     res.json(toOrderJson(order));
   },
 );
+
+// Demo payment for the web app. Off unless ENABLE_MOCK_PAYMENT=true.
+if (env.ENABLE_MOCK_PAYMENT) {
+  const mockPaymentSchema = z.object({ simulate: z.enum(['success', 'failure']).default('success') });
+
+  orderRouter.post(
+    '/:id/mock-payment',
+    authorize('CUSTOMER'),
+    validateParams(idParamSchema),
+    validateBody(mockPaymentSchema),
+    async (req, res) => {
+      const { id } = req.params as { id: string };
+      const result = await payWithMockProvider(req.user!.id, id, req.body.simulate);
+      res.json({ outcome: result.outcome, order_status: result.orderStatus });
+    },
+  );
+}

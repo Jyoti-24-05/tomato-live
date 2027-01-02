@@ -23,6 +23,8 @@ services:
         value: whsec_aiopen_r2_test
       - key: ENABLE_EVAL_HOOKS
         value: "true"
+      - key: ENABLE_MOCK_PAYMENT
+        value: "true" # lets the demo web app "pay" for orders
       - key: RUN_WORKER
         value: "true"
       - key: CORS_ORIGIN
